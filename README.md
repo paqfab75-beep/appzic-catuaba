@@ -1,93 +1,78 @@
 # Appzic Catuaba
 
-Application web statique pour écouter plusieurs chansons avec leurs pistes instrumentales. Chaque piste peut être coupée avec **Mute**, isolée avec **Solo** ou réglée en volume.
+Application web PHP/MySQL pour écouter plusieurs chansons avec leurs pistes instrumentales. La page publique est en lecture seule ; l’administration permet de gérer les chansons, les pistes et les fichiers audio.
 
 ## Fonctionnalités
 
-- plusieurs chansons dans une bibliothèque ;
+- page publique avec sélection des chansons et lecture synchronisée en boucle ;
+- mute, solo, volume et vumètres pour les utilisateurs ;
+- page admin avec connexion par session PHP ;
 - création, renommage et suppression de chansons ;
-- pistes personnalisables avec nom et fichier audio ;
-- lecture synchronisée en boucle avec l’API Web Audio ;
-- mute, solo, volume et vumètres ;
-- import local des fichiers audio ;
-- conservation des chansons et réglages dans le navigateur ;
-- configuration optionnelle des fichiers audio sur le serveur via `songs.json`.
+- ajout, renommage et suppression de pistes ;
+- téléversement et remplacement des fichiers audio ;
+- bibliothèque centralisée dans MySQL ;
+- protection CSRF, requêtes SQL préparées et mots de passe hashés.
 
-## Lancer l’application en local
+## Prérequis
 
-L’application ne nécessite ni installation ni build. Servez simplement le dossier avec un serveur web statique.
+- PHP 8.1 ou supérieur avec les extensions PDO MySQL et fileinfo ;
+- MySQL ou MariaDB ;
+- un dossier `audio/` accessible en écriture par PHP.
 
-Par exemple, depuis la racine du projet :
+## Installation
 
-```bash
-python3 -m http.server 8000
-```
+1. Créez une base MySQL et un utilisateur dans cPanel.
+2. Copiez `config.example.php` vers `config.php` et renseignez les accès à la base. Le fichier `config.php` est ignoré par Git et ne doit jamais être commité.
+3. Importez `database.sql` dans la base avec phpMyAdmin ou le client MySQL.
+4. Créez le premier administrateur depuis le terminal :
 
-Puis ouvrez `http://localhost:8000` dans un navigateur.
+   ```bash
+   php scripts/create_admin.php
+   ```
 
-Il est préférable de passer par un serveur local plutôt que d’ouvrir `index.html` directement, car le navigateur peut bloquer la lecture de `songs.json` en mode `file://`.
+   Le script demande l’identifiant et un mot de passe d’au moins 12 caractères. Le mot de passe est hashé avant son enregistrement.
+5. Vérifiez que PHP peut écrire dans `audio/`.
+6. Servez le dossier avec PHP, par exemple :
 
-## Ajouter plusieurs chansons
+   ```bash
+   php -S localhost:8000
+   ```
 
-Le fichier `songs.json` contient la bibliothèque servie par le site. Vous pouvez y ajouter autant de chansons que nécessaire.
+## Utilisation
 
-```json
-{
-  "songs": [
-    {
-      "id": "mon-morceau",
-      "title": "Mon morceau",
-      "tracks": [
-        {
-          "id": "batterie",
-          "name": "Batterie",
-          "src": "audio/mon-morceau/batterie.mp3",
-          "muted": false,
-          "solo": false,
-          "volume": 1
-        },
-        {
-          "id": "basse",
-          "name": "Basse",
-          "src": "audio/mon-morceau/basse.mp3",
-          "muted": false,
-          "solo": false,
-          "volume": 0.8
-        }
-      ]
-    }
-  ]
-}
-```
+- Le lecteur public se trouve sur `index.html`.
+- Le lien **admin** en bas de page ouvre `admin/`.
+- La première connexion utilise l’identifiant créé avec `scripts/create_admin.php`.
+- Les chansons créées dans l’administration apparaissent automatiquement dans la page publique via `api/songs.php`.
 
-- `id` doit être unique pour chaque chanson et chaque piste.
-- `src` est le chemin du fichier audio relatif à `index.html`.
-- `volume` est compris entre `0` et `1`.
-- `muted` et `solo` sont facultatifs.
-- Laissez `src` vide si vous souhaitez importer l’audio depuis l’interface.
+## Déploiement sur O2switch
 
-Les imports effectués depuis l’interface sont stockés dans IndexedDB et les réglages dans localStorage. Ils restent propres à chaque navigateur.
+La synchronisation Git déploie le code PHP et les fichiers statiques. Avant la mise en ligne :
 
-## Déployer sur O2switch
+1. sélectionnez PHP 8.1 ou supérieur dans cPanel ;
+2. créez la base et l’utilisateur MySQL ;
+3. importez `database.sql` ;
+4. créez `config.php` sur l’hébergement avec les accès à la base, sans le committer ;
+5. créez le premier administrateur avec `scripts/create_admin.php` depuis le terminal ;
+6. vérifiez les droits d’écriture du dossier `audio/`.
 
-Cette version est destinée à un hébergement de fichiers statiques. Elle ne nécessite pas Node.js sur le serveur.
-
-1. Vérifiez dans cPanel le dossier web de votre domaine ; sur un hébergement O2switch, il s’agit souvent de `public_html`, mais le nom peut varier.
-2. Envoyez via FTP ou le gestionnaire de fichiers cPanel les fichiers `index.html`, `styles.css`, `app.js` et `songs.json`.
-3. Envoyez également le dossier `audio/` si vous utilisez des fichiers audio sur le serveur.
-4. Vérifiez que les chemins de `songs.json` correspondent aux fichiers réellement présents sur l’hébergement.
-5. Ouvrez l’adresse de votre site et testez la lecture.
-
-Ne commitez et ne déployez jamais de fichiers `.env`, de mots de passe ou d’identifiants FTP.
-
-Pour une synchronisation automatique depuis GitHub, il faudra définir l’hôte FTP, le dossier distant et stocker les identifiants dans les secrets GitHub. Ces informations ne sont pas incluses dans ce dépôt.
+Si les fichiers audio dépassent les limites PHP, adaptez également `upload_max_filesize` et `post_max_size` dans la configuration PHP de cPanel.
 
 ## Structure
 
 ```text
-index.html      Interface de l’application
-styles.css      Mise en forme
-app.js          Lecture audio et gestion de la bibliothèque
-songs.json      Chansons et chemins des fichiers audio
-audio/          Fichiers audio optionnels sur le serveur
+index.html               Page publique en lecture seule
+app.js                   Lecteur audio public
+styles.css               Mise en forme publique
+api/songs.php            API JSON publique
+admin/                   Connexion et administration PHP
+includes/                Configuration, base, bibliothèque et sessions
+scripts/create_admin.php Création d’un administrateur
+config.example.php       Exemple de configuration, sans secret
+database.sql             Schéma MySQL
+audio/                   Fichiers audio téléversés
 ```
+
+## Sécurité
+
+Ne commitez jamais `config.php`, un fichier `.env`, un mot de passe ou une clé privée. Les sessions utilisent des cookies HttpOnly et SameSite, les formulaires admin utilisent un jeton CSRF et les accès SQL utilisent des requêtes préparées.

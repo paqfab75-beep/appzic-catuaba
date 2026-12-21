@@ -16,15 +16,9 @@
         <h1>Lecteur multi-pistes</h1>
         <p>Choisissez une chanson, équilibrez les instruments et coupez ceux que vous ne souhaitez pas entendre.</p>
       </div>
-      <div class="song-controls" aria-label="Gestion des chansons">
+      <div class="song-controls" aria-label="Choix de la chanson">
         <label for="songSelect">Chanson</label>
         <select id="songSelect"></select>
-        <div class="button-row">
-          <button id="newSongButton" class="button secondary" type="button">Nouvelle chanson</button>
-          <button id="deleteSongButton" class="button danger-ghost" type="button">Supprimer</button>
-        </div>
-        <label for="songTitle">Titre affiché</label>
-        <input id="songTitle" type="text" maxlength="80">
       </div>
     </div>
   </header>
@@ -45,7 +39,6 @@
           <p class="eyebrow">Mixeur</p>
           <h2 id="tracksTitle">Pistes de la chanson</h2>
         </div>
-        <button id="addTrackButton" class="button secondary" type="button">Ajouter une piste</button>
       </div>
       <div id="trackList" class="track-list"></div>
     </section>
@@ -54,17 +47,17 @@
       <p class="eyebrow">Pour commencer</p>
       <h2 id="helpTitle">Comment ça marche ?</h2>
       <ol>
-        <li>Sélectionnez une chanson ou créez-en une nouvelle.</li>
-        <li>Ajoutez un fichier audio sur chaque piste avec le sélecteur de fichier.</li>
+        <li>Sélectionnez une chanson dans la liste en haut à droite.</li>
         <li>Utilisez Mute pour couper une piste, Solo pour n’entendre que certains instruments et le curseur pour régler le volume.</li>
-        <li>Appuyez sur Démarrer. Les modifications de volume et de mute sont appliquées pendant la lecture.</li>
+        <li>Appuyez sur Démarrer pour lancer la lecture synchronisée en boucle.</li>
       </ol>
-      <p>Les chansons et les réglages sont enregistrés dans ce navigateur. Les fichiers audio importés localement sont conservés dans le stockage du navigateur, pas sur GitHub.</p>
+      <p>Les chansons et les fichiers audio sont gérés par les administrateurs depuis l’espace réservé.</p>
     </section>
   </main>
 
   <footer>
-    <p>Appzic Catuaba — une application web statique, sans compte et sans dépendance externe.</p>
+    <p>Appzic Catuaba — lecteur multi-pistes.</p>
+    <p><a class="admin-link" href="admin/">admin</a></p>
   </footer>
 </body>
 </html>

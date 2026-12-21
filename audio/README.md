@@ -1,10 +1,5 @@
 # Fichiers audio
 
-Placez ici les fichiers audio utilisés par `songs.json`, par exemple :
+Les fichiers téléversés depuis l’administration sont enregistrés dans ce dossier avec un nom aléatoire. Leur chemin est enregistré dans la table MySQL `tracks`.
 
-```text
-audio/mon-morceau/batterie.mp3
-audio/mon-morceau/basse.mp3
-```
-
-Vous pouvez aussi laisser ce dossier vide et importer les fichiers depuis l’interface de l’application.
+Le dossier doit être accessible en écriture par PHP. Les fichiers audio ne doivent pas contenir de données personnelles ou confidentielles.
