@@ -36,12 +36,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = 'Piste supprimée.';
                 break;
             case 'upload_audio':
-                $file = $_FILES['audio'] ?? null;
-                if (!is_array($file)) {
-                    throw new InvalidArgumentException('Choisissez un fichier audio.');
+                $audioDirectory = dirname(__DIR__) . '/audio';
+                $_SESSION['upload_debug'] = [
+                    'sapi' => PHP_SAPI,
+                    'uid' => function_exists('posix_geteuid') ? posix_geteuid() : null,
+                    'gid' => function_exists('posix_getegid') ? posix_getegid() : null,
+                    'audio_dir' => $audioDirectory,
+                    'audio_realpath' => realpath($audioDirectory) ?: null,
+                    'audio_exists' => is_dir($audioDirectory),
+                    'audio_writable' => is_writable($audioDirectory),
+                    'files' => $_FILES,
+                    'step' => 'reception',
+                ];
+
+                try {
+                    $trackId = id_value(post_value('track_id'), 'Piste');
+                    $file = $_FILES['audio'] ?? null;
+                    if (!is_array($file)) {
+                        throw new InvalidArgumentException('Choisissez un fichier audio.');
+                    }
+
+                    $_SESSION['upload_debug']['step'] = 'validation';
+                    upload_track_audio($trackId, $file);
+                    $track = find_track($trackId);
+                    $_SESSION['upload_debug']['step'] = 'enregistre';
+                    $_SESSION['upload_debug']['audio_path'] = $track['audio_path'];
+                    $message = 'Fichier audio enregistré.';
+                } catch (Throwable $error) {
+                    $_SESSION['upload_debug']['step'] = 'erreur';
+                    $_SESSION['upload_debug']['error'] = $error->getMessage();
+                    $_SESSION['upload_debug']['last_php_error'] = error_get_last();
+                    error_log(
+                        'Appzic upload debug: ' . json_encode(
+                            $_SESSION['upload_debug'],
+                            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                        )
+                    );
+                    throw $error;
                 }
-                upload_track_audio(id_value(post_value('track_id'), 'Piste'), $file);
-                $message = 'Fichier audio enregistré.';
                 break;
             case 'delete_audio':
                 delete_track_audio(id_value(post_value('track_id'), 'Piste'));
@@ -77,6 +109,8 @@ try {
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
+$uploadDebug = $_SESSION['upload_debug'] ?? null;
+unset($_SESSION['upload_debug']);
 $csrf = csrf_token();
 ?>
 <!doctype html>
@@ -111,6 +145,13 @@ $csrf = csrf_token();
 
     <?php if ($loadError !== null): ?>
       <p class="flash error" role="alert"><?= e($loadError) ?></p>
+    <?php endif; ?>
+
+    <?php if ($uploadDebug !== null): ?>
+      <details class="admin-panel debug-panel" open>
+        <summary>Debug upload</summary>
+        <pre><?= e(json_encode($uploadDebug, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}') ?></pre>
+      </details>
     <?php endif; ?>
 
     <section class="admin-panel">
@@ -155,14 +196,27 @@ $csrf = csrf_token();
           <button class="button secondary" type="submit">Enregistrer le titre</button>
         </form>
 
-        <h3>Pistes</h3>
+        <div class="tracks-heading">
+          <h3>Pistes</h3>
+          <form method="post" class="form-row add-track-form">
+            <input type="hidden" name="action" value="create_track">
+            <input type="hidden" name="song_id" value="<?= e((string) $song['id']) ?>">
+            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+            <label>
+              Nouvelle piste
+              <input type="text" name="name" required maxlength="60" placeholder="Ex. Batterie">
+            </label>
+            <button class="button primary" type="submit">+ Ajouter une piste</button>
+          </form>
+        </div>
+
         <?php if ($song['tracks'] === []): ?>
           <p class="muted-text">Cette chanson ne contient encore aucune piste.</p>
         <?php else: ?>
-          <div class="admin-tracks">
+          <div class="admin-track-grid">
             <?php foreach ($song['tracks'] as $track): ?>
               <article class="admin-track">
-                <form method="post" class="form-row">
+                <form method="post" class="track-form">
                   <input type="hidden" name="action" value="update_track">
                   <input type="hidden" name="track_id" value="<?= e((string) $track['id']) ?>">
                   <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
@@ -175,12 +229,12 @@ $csrf = csrf_token();
 
                 <p><?= $track['src'] !== '' ? 'Audio : ' . e($track['src']) : 'Aucun fichier audio.' ?></p>
 
-                <form method="post" enctype="multipart/form-data">
+                <form method="post" enctype="multipart/form-data" class="track-form">
                   <input type="hidden" name="action" value="upload_audio">
                   <input type="hidden" name="track_id" value="<?= e((string) $track['id']) ?>">
                   <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                   <label>
-                    Audio (MP3, WAV, OGG, M4A, AAC ou FLAC, 50 Mo maximum)
+                    Audio (50 Mo maximum)
                     <input type="file" name="audio" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" required>
                   </label>
                   <button class="button secondary" type="submit">
@@ -209,17 +263,6 @@ $csrf = csrf_token();
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
-
-        <form method="post" class="form-row">
-          <input type="hidden" name="action" value="create_track">
-          <input type="hidden" name="song_id" value="<?= e((string) $song['id']) ?>">
-          <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
-          <label>
-            Nouvelle piste
-            <input type="text" name="name" required maxlength="60" placeholder="Ex. Batterie">
-          </label>
-          <button class="button secondary" type="submit">Ajouter la piste</button>
-        </form>
       </section>
     <?php endforeach; ?>
   </main>
