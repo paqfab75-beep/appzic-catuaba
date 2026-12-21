@@ -71,7 +71,7 @@ $csrf = csrf_token();
         <button class="button primary" type="submit">Se connecter</button>
       </form>
 
-      <p><a href="../index.html">Retour au lecteur public</a></p>
+      <p><a href="../">Retour au lecteur public</a></p>
     </section>
   </main>
 </body>

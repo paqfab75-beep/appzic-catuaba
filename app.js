@@ -71,7 +71,14 @@ async function loadLibrary() {
           id: String(track.id),
           name: String(track.name || "Piste"),
           src: typeof track.src === "string" ? track.src : "",
-          volume: normalizeVolume(track.volume)
+          volume: normalizeVolume(track.volume),
+          instrumentId:
+            track.instrument_id !== null && track.instrument_id !== undefined
+              ? String(track.instrument_id)
+              : null,
+          instrumentName: String(track.instrument_name || track.name || "Piste"),
+          instrumentImage:
+            typeof track.instrument_image === "string" ? track.instrument_image : ""
         }))
       : []
   }));
@@ -115,6 +122,9 @@ function renderSongPicker() {
 
 function trackCardTemplate(track) {
   const hasAudio = Boolean(track.src);
+  const instrumentImage = track.instrumentImage
+    ? `<img class="track-instrument-image" src="${escapeHtml(track.instrumentImage)}" alt="${escapeHtml(track.name)}" loading="lazy">`
+    : "";
   const classes = [
     "track-card",
     track.muted ? "muted" : "",
@@ -126,7 +136,10 @@ function trackCardTemplate(track) {
 
   return `
     <article class="${classes}" data-track-id="${escapeHtml(track.id)}">
-      <h3 class="track-title">${escapeHtml(track.name)}</h3>
+      <div class="track-identity">
+        ${instrumentImage}
+        <h3 class="track-title">${escapeHtml(track.name)}</h3>
+      </div>
       <p class="track-source">${hasAudio ? "Piste audio" : "Aucun fichier audio"}</p>
       <div class="track-actions">
         <button class="button small ${track.muted ? "active" : ""}" type="button" data-action="mute" aria-pressed="${track.muted}">${track.muted ? "Son coupé" : "Mute"}</button>

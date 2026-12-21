@@ -15,6 +15,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 create_song(post_value('title'));
                 $message = 'Chanson créée.';
                 break;
+            case 'create_instrument':
+                $file = $_FILES['image'] ?? null;
+                if (!is_array($file)) {
+                    throw new InvalidArgumentException('Choisissez une image pour l’instrument.');
+                }
+                create_instrument(post_value('name'), $file);
+                $message = 'Instrument ajouté.';
+                break;
+            case 'update_settings':
+                update_settings([
+                    'app_name' => post_value('app_name'),
+                    'page_title' => post_value('page_title'),
+                    'page_slogan' => post_value('page_slogan'),
+                ]);
+                $message = 'Paramètres du site mis à jour.';
+                break;
             case 'update_song':
                 update_song(id_value(post_value('song_id'), 'Chanson'), post_value('title'));
                 $message = 'Titre de la chanson mis à jour.';
@@ -24,7 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = 'Chanson supprimée.';
                 break;
             case 'create_track':
-                create_track(id_value(post_value('song_id'), 'Chanson'), post_value('name'));
+                create_track(
+                    id_value(post_value('song_id'), 'Chanson'),
+                    id_value(post_value('instrument_id'), 'Instrument')
+                );
                 $message = 'Piste ajoutée.';
                 break;
             case 'update_track':
@@ -107,6 +126,12 @@ try {
     $loadError = 'La bibliothèque est momentanément indisponible.';
 }
 
+$settings = get_settings();
+try {
+    $instruments = get_instruments();
+} catch (Throwable $error) {
+    $instruments = [];
+}
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 $uploadDebug = $_SESSION['upload_debug'] ?? null;
@@ -118,7 +143,7 @@ $csrf = csrf_token();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Administration — Appzic Catuaba</title>
+  <title>Administration — <?= e($settings['app_name']) ?></title>
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="admin.css">
   <script src="admin.js" defer></script>
@@ -126,11 +151,11 @@ $csrf = csrf_token();
 <body>
   <header class="admin-topbar">
     <div>
-      <p class="eyebrow">Appzic Catuaba</p>
+      <p class="eyebrow"><?= e($settings['app_name']) ?></p>
       <h1>Administration</h1>
     </div>
     <div class="admin-actions">
-      <a class="button secondary" href="../index.html">Voir le site</a>
+      <a class="button secondary" href="../">Voir le site</a>
       <form method="post" action="logout.php">
         <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
         <button class="button danger-ghost" type="submit">Déconnexion</button>
@@ -147,23 +172,56 @@ $csrf = csrf_token();
       <p class="flash error" role="alert"><?= e($loadError) ?></p>
     <?php endif; ?>
 
-    <?php if ($uploadDebug !== null): ?>
-      <details class="admin-panel debug-panel" open>
-        <summary>Debug upload</summary>
-        <pre><?= e(json_encode($uploadDebug, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}') ?></pre>
-      </details>
-    <?php endif; ?>
+    <div class="admin-create-grid">
+      <section class="admin-panel create-song-panel">
+        <h2>Nouvelle chanson</h2>
+        <form method="post" class="form-row">
+          <input type="hidden" name="action" value="create_song">
+          <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+          <label>
+            Titre
+            <input type="text" name="title" required maxlength="80" placeholder="Titre de la chanson">
+          </label>
+          <button class="button primary" type="submit">Créer la chanson</button>
+        </form>
+      </section>
 
-    <section class="admin-panel">
-      <h2>Nouvelle chanson</h2>
-      <form method="post" class="form-row">
-        <input type="hidden" name="action" value="create_song">
+      <section class="admin-panel create-instrument-panel">
+        <h2>Nouvel instrument</h2>
+        <form method="post" enctype="multipart/form-data" class="form-row">
+          <input type="hidden" name="action" value="create_instrument">
+          <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+          <label>
+            Nom
+            <input type="text" name="name" required maxlength="80" placeholder="Ex. Batterie">
+          </label>
+          <label>
+            Image (JPG, PNG, WebP ou GIF, 5 Mo maximum)
+            <input type="file" name="image" accept="image/*,.jpg,.jpeg,.png,.webp,.gif" required>
+          </label>
+          <button class="button primary" type="submit">Ajouter l’instrument</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="admin-panel settings-panel">
+      <h2>Paramètres du site</h2>
+      <form method="post" class="settings-form">
+        <input type="hidden" name="action" value="update_settings">
         <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
         <label>
-          Titre
-          <input type="text" name="title" required maxlength="80" placeholder="Titre de la chanson">
+          Nom de l’application
+          <input type="text" name="app_name" value="<?= e($settings['app_name']) ?>" required maxlength="80">
         </label>
-        <button class="button primary" type="submit">Créer la chanson</button>
+        <label>
+          Titre principal
+          <input type="text" name="page_title" value="<?= e($settings['page_title']) ?>" required maxlength="120">
+        </label>
+        <label>
+          Slogan
+          <textarea name="page_slogan" rows="3" required maxlength="255"><?= e($settings['page_slogan']) ?></textarea>
+        </label>
+        <button class="button primary" type="submit">Enregistrer les paramètres</button>
       </form>
     </section>
 
@@ -203,12 +261,21 @@ $csrf = csrf_token();
             <input type="hidden" name="song_id" value="<?= e((string) $song['id']) ?>">
             <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
             <label>
-              Nouvelle piste
-              <input type="text" name="name" required maxlength="60" placeholder="Ex. Batterie">
+              Instrument
+              <select name="instrument_id" required>
+                <option value="">Choisir un instrument</option>
+                <?php foreach ($instruments as $instrument): ?>
+                  <option value="<?= e((string) $instrument['id']) ?>"><?= e($instrument['name']) ?></option>
+                <?php endforeach; ?>
+              </select>
             </label>
-            <button class="button primary" type="submit">+ Ajouter une piste</button>
+            <button class="button primary" type="submit" <?= $instruments === [] ? 'disabled' : '' ?>>+ Ajouter une piste</button>
           </form>
         </div>
+
+        <?php if ($instruments === []): ?>
+          <p class="muted-text">Créez d’abord un instrument pour pouvoir ajouter des pistes.</p>
+        <?php endif; ?>
 
         <?php if ($song['tracks'] === []): ?>
           <p class="muted-text">Cette chanson ne contient encore aucune piste.</p>
@@ -265,6 +332,37 @@ $csrf = csrf_token();
         <?php endif; ?>
       </section>
     <?php endforeach; ?>
+
+    <section class="admin-panel instruments-panel">
+      <h2>Instruments</h2>
+      <?php if ($instruments === []): ?>
+        <p>Aucun instrument pour le moment.</p>
+      <?php else: ?>
+        <div class="instrument-grid">
+          <?php foreach ($instruments as $instrument): ?>
+            <article class="instrument-card">
+              <img
+                class="instrument-image"
+                src="../<?= e($instrument['image_path']) ?>"
+                alt="<?= e($instrument['name']) ?>"
+                loading="lazy"
+              >
+              <div class="instrument-info">
+                <h3><?= e($instrument['name']) ?></h3>
+                <p><?= e($instrument['image_path']) ?></p>
+              </div>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </section>
+
+    <?php if ($uploadDebug !== null): ?>
+      <details class="admin-panel debug-panel">
+        <summary>Debug upload</summary>
+        <pre><?= e(json_encode($uploadDebug, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}') ?></pre>
+      </details>
+    <?php endif; ?>
   </main>
 </body>
 </html>
