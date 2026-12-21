@@ -276,3 +276,140 @@
     grid-template-columns: 1fr;
   }
 }
+
+.admin-create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.create-instrument-panel {
+  border-color: rgba(255, 138, 61, 0.45);
+  background: var(--accent-soft);
+}
+
+.settings-form {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.settings-form input,
+.settings-form textarea,
+.form-row select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-light);
+  color: var(--text);
+}
+
+.settings-form textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.instruments-panel {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color: #1b100b;
+}
+
+.instruments-panel h2,
+.instruments-panel p {
+  color: #1b100b;
+}
+
+.instrument-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.instrument-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid rgba(18, 15, 13, 0.2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.instrument-image {
+  width: 72px;
+  height: 72px;
+  max-width: 200px;
+  max-height: 200px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.instrument-info {
+  min-width: 0;
+}
+
+.instrument-info h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.instrument-info p {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-track,
+.admin-track * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-track {
+  overflow: hidden;
+}
+
+.admin-track form,
+.admin-track label,
+.admin-track input[type="text"],
+.admin-track input[type="file"] {
+  width: 100%;
+}
+
+.admin-track .button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1200px) {
+  .instrument-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .admin-create-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .instrument-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .instrument-grid {
+    grid-template-columns: 1fr;
+  }
+}
