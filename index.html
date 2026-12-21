@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Appzic Catuaba, un lecteur web multi-pistes pour écouter et mixer des instruments.">
+  <title>Appzic Catuaba — Lecteur multi-pistes</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-content">
+      <div class="header-copy">
+        <p class="eyebrow">Appzic Catuaba</p>
+        <h1>Lecteur multi-pistes</h1>
+        <p>Choisissez une chanson, équilibrez les instruments et coupez ceux que vous ne souhaitez pas entendre.</p>
+      </div>
+      <div class="song-controls" aria-label="Gestion des chansons">
+        <label for="songSelect">Chanson</label>
+        <select id="songSelect"></select>
+        <div class="button-row">
+          <button id="newSongButton" class="button secondary" type="button">Nouvelle chanson</button>
+          <button id="deleteSongButton" class="button danger-ghost" type="button">Supprimer</button>
+        </div>
+        <label for="songTitle">Titre affiché</label>
+        <input id="songTitle" type="text" maxlength="80">
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="transport" aria-label="Contrôles de lecture">
+      <div class="transport-buttons">
+        <button id="playButton" class="button primary" type="button">Démarrer</button>
+        <button id="stopButton" class="button secondary" type="button" disabled>Arrêter</button>
+      </div>
+      <p class="loop-note">Les pistes disponibles sont lues ensemble et en boucle.</p>
+      <p id="status" class="status" role="status" aria-live="polite">Chargement de la bibliothèque…</p>
+    </section>
+
+    <section class="tracks-section" aria-labelledby="tracksTitle">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Mixeur</p>
+          <h2 id="tracksTitle">Pistes de la chanson</h2>
+        </div>
+        <button id="addTrackButton" class="button secondary" type="button">Ajouter une piste</button>
+      </div>
+      <div id="trackList" class="track-list"></div>
+    </section>
+
+    <section class="help-section" aria-labelledby="helpTitle">
+      <p class="eyebrow">Pour commencer</p>
+      <h2 id="helpTitle">Comment ça marche ?</h2>
+      <ol>
+        <li>Sélectionnez une chanson ou créez-en une nouvelle.</li>
+        <li>Ajoutez un fichier audio sur chaque piste avec le sélecteur de fichier.</li>
+        <li>Utilisez Mute pour couper une piste, Solo pour n’entendre que certains instruments et le curseur pour régler le volume.</li>
+        <li>Appuyez sur Démarrer. Les modifications de volume et de mute sont appliquées pendant la lecture.</li>
+      </ol>
+      <p>Les chansons et les réglages sont enregistrés dans ce navigateur. Les fichiers audio importés localement sont conservés dans le stockage du navigateur, pas sur GitHub.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Appzic Catuaba — une application web statique, sans compte et sans dépendance externe.</p>
+  </footer>
+</body>
+</html>
