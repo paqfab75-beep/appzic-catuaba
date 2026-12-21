@@ -1,23 +1,13 @@
-const STORAGE_KEY = "appzic-catuaba.library.v1";
-const SELECTED_KEY = "appzic-catuaba.selected-song";
-const DB_NAME = "appzic-catuaba-audio";
-const DB_STORE = "audio";
-
 const elements = {
   songSelect: document.getElementById("songSelect"),
-  newSongButton: document.getElementById("newSongButton"),
-  deleteSongButton: document.getElementById("deleteSongButton"),
-  songTitle: document.getElementById("songTitle"),
   playButton: document.getElementById("playButton"),
   stopButton: document.getElementById("stopButton"),
   status: document.getElementById("status"),
-  addTrackButton: document.getElementById("addTrackButton"),
   trackList: document.getElementById("trackList")
 };
 
-const memoryAudio = new Map();
 const meterElements = new Map();
-let library = { songs: [] };
+let songs = [];
 let selectedSongId = null;
 let audioContext = null;
 let masterGain = null;
@@ -27,22 +17,6 @@ let analysers = new Map();
 let meterFrame = null;
 let isPlaying = false;
 let isLoading = false;
-
-function createId(prefix) {
-  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
-    return `${prefix}-${globalThis.crypto.randomUUID()}`;
-  }
-  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function normalizeVolume(value) {
-  const number = Number(value);
-  return clamp(Number.isFinite(number) ? number : 1, 0, 1);
-}
 
 function escapeHtml(value) {
   const characters = {
@@ -55,124 +29,56 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => characters[character]);
 }
 
-function createTrack(name) {
-  return {
-    id: createId("track"),
-    name,
-    src: "",
-    audioName: "",
-    muted: false,
-    solo: false,
-    volume: 1
-  };
-}
-
-function createSong(title) {
-  return {
-    id: createId("song"),
-    title,
-    tracks: [
-      createTrack("Batterie"),
-      createTrack("Basse"),
-      createTrack("Guitare"),
-      createTrack("Chant")
-    ]
-  };
-}
-
-function createDefaultLibrary() {
-  return { songs: [createSong("Ma première chanson")] };
-}
-
-function normalizeLibrary(data) {
-  if (!data || !Array.isArray(data.songs)) {
-    throw new Error("Le fichier de chansons est invalide.");
-  }
-
-  const songs = data.songs
-    .filter(song => song && typeof song === "object")
-    .map(song => ({
-      id: String(song.id || createId("song")),
-      title: String(song.title || "Sans titre"),
-      tracks: Array.isArray(song.tracks)
-        ? song.tracks
-            .filter(track => track && typeof track === "object")
-            .map(track => ({
-              id: String(track.id || createId("track")),
-              name: String(track.name || "Piste"),
-              src: typeof track.src === "string" ? track.src : "",
-              audioName: typeof track.audioName === "string" ? track.audioName : "",
-              muted: Boolean(track.muted),
-              solo: Boolean(track.solo),
-              volume: normalizeVolume(track.volume)
-            }))
-        : []
-    }));
-
-  if (!songs.length) {
-    throw new Error("La bibliothèque ne contient aucune chanson.");
-  }
-
-  return { songs };
-}
-
-function readSavedLibrary() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? normalizeLibrary(JSON.parse(saved)) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveLibrary() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(library));
-  } catch {
-    setStatus("Les réglages n’ont pas pu être enregistrés dans ce navigateur.", true);
-  }
-}
-
-function saveSelectedSong() {
-  try {
-    localStorage.setItem(SELECTED_KEY, selectedSongId);
-  } catch {}
+function normalizeVolume(value) {
+  const number = Number(value);
+  const valid = Number.isFinite(number) ? number : 1;
+  return Math.min(1, Math.max(0, valid));
 }
 
 function getSelectedSong() {
   return (
-    library.songs.find(song => song.id === selectedSongId) || library.songs[0]
+    songs.find(song => String(song.id) === String(selectedSongId)) ||
+    songs[0] ||
+    null
   );
 }
 
 function getTrack(trackId) {
-  return getSelectedSong().tracks.find(track => track.id === trackId);
+  const song = getSelectedSong();
+  if (!song) {
+    return null;
+  }
+  return song.tracks.find(track => String(track.id) === String(trackId)) || null;
 }
 
 async function loadLibrary() {
-  const savedLibrary = readSavedLibrary();
-
-  if (savedLibrary) {
-    library = savedLibrary;
-  } else {
-    let serverLibrary = null;
-    try {
-      const response = await fetch("songs.json", { cache: "no-store" });
-      if (response.ok) {
-        serverLibrary = normalizeLibrary(await response.json());
-      }
-    } catch {}
-    library = serverLibrary || createDefaultLibrary();
+  const response = await fetch("api/songs.php", { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error("La bibliothèque est indisponible.");
   }
 
-  let savedSelection = null;
-  try {
-    savedSelection = localStorage.getItem(SELECTED_KEY);
-  } catch {}
-  selectedSongId = savedSelection;
-  if (!library.songs.some(song => song.id === selectedSongId)) {
-    selectedSongId = library.songs[0].id;
+  const data = await response.json();
+  if (!data || !Array.isArray(data.songs)) {
+    throw new Error("La bibliothèque est invalide.");
   }
+
+  const previousSelection = selectedSongId;
+  songs = data.songs.map(song => ({
+    id: String(song.id),
+    title: String(song.title || "Sans titre"),
+    tracks: Array.isArray(song.tracks)
+      ? song.tracks.map(track => ({
+          id: String(track.id),
+          name: String(track.name || "Piste"),
+          src: typeof track.src === "string" ? track.src : "",
+          volume: normalizeVolume(track.volume)
+        }))
+      : []
+  }));
+
+  selectedSongId = songs.some(song => song.id === String(previousSelection))
+    ? String(previousSelection)
+    : songs[0]?.id || null;
 }
 
 function setStatus(message, isError = false) {
@@ -181,7 +87,7 @@ function setStatus(message, isError = false) {
 }
 
 function updateTransport() {
-  elements.playButton.disabled = isLoading || isPlaying;
+  elements.playButton.disabled = isLoading || isPlaying || songs.length === 0;
   elements.stopButton.disabled = !isPlaying;
   elements.playButton.textContent = isLoading
     ? "Chargement…"
@@ -191,26 +97,24 @@ function updateTransport() {
 }
 
 function renderSongPicker() {
-  elements.songSelect.innerHTML = library.songs
+  if (!songs.length) {
+    elements.songSelect.innerHTML = "<option>Aucune chanson</option>";
+    elements.songSelect.disabled = true;
+    return;
+  }
+
+  elements.songSelect.disabled = false;
+  elements.songSelect.innerHTML = songs
     .map(
       song =>
         `<option value="${escapeHtml(song.id)}">${escapeHtml(song.title)}</option>`
     )
     .join("");
   elements.songSelect.value = selectedSongId;
-  elements.deleteSongButton.disabled = library.songs.length <= 1;
-}
-
-function renderSongDetails() {
-  const song = getSelectedSong();
-  elements.songTitle.value = song.title;
 }
 
 function trackCardTemplate(track) {
-  const hasAudio = Boolean(track.src || track.audioName);
-  const sourceLabel = track.audioName
-    ? `${track.audioName} (local)`
-    : track.src || "Aucun fichier audio";
+  const hasAudio = Boolean(track.src);
   const classes = [
     "track-card",
     track.muted ? "muted" : "",
@@ -222,11 +126,8 @@ function trackCardTemplate(track) {
 
   return `
     <article class="${classes}" data-track-id="${escapeHtml(track.id)}">
-      <div class="track-top">
-        <input class="track-name" type="text" value="${escapeHtml(track.name)}" maxlength="60" aria-label="Nom de la piste">
-        <button class="icon-button" type="button" data-action="remove" aria-label="Supprimer la piste" title="Supprimer la piste">×</button>
-      </div>
-      <p class="track-source">${escapeHtml(sourceLabel)}</p>
+      <h3 class="track-title">${escapeHtml(track.name)}</h3>
+      <p class="track-source">${hasAudio ? "Piste audio" : "Aucun fichier audio"}</p>
       <div class="track-actions">
         <button class="button small ${track.muted ? "active" : ""}" type="button" data-action="mute" aria-pressed="${track.muted}">${track.muted ? "Son coupé" : "Mute"}</button>
         <button class="button small ${track.solo ? "active" : ""}" type="button" data-action="solo" aria-pressed="${track.solo}">Solo</button>
@@ -234,10 +135,6 @@ function trackCardTemplate(track) {
       <label class="volume-label">
         Volume
         <input class="volume-input" type="range" min="0" max="1" step="0.01" value="${track.volume}">
-      </label>
-      <label class="file-label">
-        Audio local
-        <input class="audio-input" type="file" accept="audio/*">
       </label>
       <div class="meter" aria-hidden="true"><span class="meter-fill"></span></div>
     </article>
@@ -248,14 +145,14 @@ function renderTracks() {
   const song = getSelectedSong();
   meterElements.clear();
 
-  if (!song.tracks.length) {
+  if (!song || song.tracks.length === 0) {
     elements.trackList.innerHTML =
-      '<p class="empty-state">Cette chanson ne contient aucune piste. Ajoutez-en une pour commencer.</p>';
+      '<p class="empty-state">Aucune piste disponible pour cette chanson.</p>';
     return;
   }
 
   elements.trackList.innerHTML = song.tracks
-    .map(trackCardTemplate)
+    .map(track => trackCardTemplate({ muted: false, solo: false, ...track }))
     .join("");
 
   const cards = new Map(
@@ -266,130 +163,26 @@ function renderTracks() {
   );
 
   song.tracks.forEach(track => {
-    const card = cards.get(track.id);
+    const card = cards.get(String(track.id));
     if (card) {
-      meterElements.set(track.id, card.querySelector(".meter-fill"));
+      meterElements.set(String(track.id), card.querySelector(".meter-fill"));
     }
   });
 }
 
 function renderAll() {
   renderSongPicker();
-  renderSongDetails();
   renderTracks();
   updateTransport();
 }
 
-function canUseIndexedDB() {
-  return typeof indexedDB !== "undefined";
-}
-
-function openAudioDatabase() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      const database = request.result;
-      if (!database.objectStoreNames.contains(DB_STORE)) {
-        database.createObjectStore(DB_STORE);
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function putAudio(key, blob) {
-  if (!canUseIndexedDB()) {
-    memoryAudio.set(key, blob);
-    return;
-  }
-
-  const database = await openAudioDatabase();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(DB_STORE, "readwrite");
-    transaction.objectStore(DB_STORE).put(blob, key);
-    transaction.oncomplete = () => {
-      database.close();
-      resolve();
-    };
-    transaction.onerror = () => {
-      database.close();
-      reject(transaction.error);
-    };
-  });
-}
-
-async function getAudio(key) {
-  if (memoryAudio.has(key)) {
-    return memoryAudio.get(key);
-  }
-  if (!canUseIndexedDB()) {
-    return null;
-  }
-
-  const database = await openAudioDatabase();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(DB_STORE, "readonly");
-    const request = transaction.objectStore(DB_STORE).get(key);
-    let result = null;
-    request.onsuccess = () => {
-      result = request.result || null;
-    };
-    transaction.oncomplete = () => {
-      database.close();
-      resolve(result);
-    };
-    transaction.onerror = () => {
-      database.close();
-      reject(transaction.error);
-    };
-  });
-}
-
-async function deleteAudio(key) {
-  memoryAudio.delete(key);
-  if (!canUseIndexedDB()) {
-    return;
-  }
-
-  const database = await openAudioDatabase();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(DB_STORE, "readwrite");
-    transaction.objectStore(DB_STORE).delete(key);
-    transaction.oncomplete = () => {
-      database.close();
-      resolve();
-    };
-    transaction.onerror = () => {
-      database.close();
-      reject(transaction.error);
-    };
-  });
-}
-
-async function getTrackAudio(track) {
-  const localAudio = await getAudio(track.id);
-  if (localAudio) {
-    return localAudio;
-  }
-  if (!track.src) {
-    return null;
-  }
-
-  const response = await fetch(track.src, { cache: "no-store" });
-  if (!response.ok) {
-    throw new Error(`Fichier introuvable : ${track.src}`);
-  }
-  return response.blob();
-}
-
 function updateGain(track) {
-  const gain = gains.get(track.id);
-  if (!gain || !audioContext) {
+  const gain = gains.get(String(track.id));
+  const song = getSelectedSong();
+  if (!gain || !audioContext || !song) {
     return;
   }
 
-  const song = getSelectedSong();
   const soloActive = song.tracks.some(item => item.solo);
   const audible = !track.muted && (!soloActive || track.solo);
   gain.gain.setTargetAtTime(
@@ -400,7 +193,10 @@ function updateGain(track) {
 }
 
 function updateAllGains() {
-  getSelectedSong().tracks.forEach(updateGain);
+  const song = getSelectedSong();
+  if (song) {
+    song.tracks.forEach(updateGain);
+  }
 }
 
 function resetMeters() {
@@ -478,11 +274,14 @@ async function startPlayback() {
   }
 
   const song = getSelectedSong();
-  const tracksWithAudio = song.tracks.filter(
-    track => track.src || track.audioName
-  );
+  if (!song) {
+    setStatus("Aucune chanson disponible.", true);
+    return;
+  }
+
+  const tracksWithAudio = song.tracks.filter(track => track.src);
   if (!tracksWithAudio.length) {
-    setStatus("Ajoutez au moins un fichier audio avant de démarrer.", true);
+    setStatus("Cette chanson ne contient aucun fichier audio.", true);
     return;
   }
 
@@ -502,11 +301,16 @@ async function startPlayback() {
 
     const decoded = await Promise.all(
       song.tracks.map(async track => {
+        if (!track.src) {
+          return { track, buffer: null };
+        }
+
         try {
-          const blob = await getTrackAudio(track);
-          if (!blob) {
-            return { track, buffer: null };
+          const response = await fetch(track.src, { cache: "no-store" });
+          if (!response.ok) {
+            throw new Error("Fichier audio introuvable.");
           }
+          const blob = await response.blob();
           const data = await blob.arrayBuffer();
           const buffer = await audioContext.decodeAudioData(data);
           return { track, buffer };
@@ -521,9 +325,7 @@ async function startPlayback() {
       throw new Error("Aucun fichier audio n’a pu être lu.");
     }
 
-    const maxLength = Math.max(
-      ...loaded.map(item => item.buffer.length)
-    );
+    const maxLength = Math.max(...loaded.map(item => item.buffer.length));
     masterGain = audioContext.createGain();
     masterGain.connect(audioContext.destination);
     sources = [];
@@ -535,6 +337,7 @@ async function startPlayback() {
       if (!buffer) {
         return;
       }
+
       const source = audioContext.createBufferSource();
       source.buffer = padBuffer(buffer, maxLength);
       source.loop = true;
@@ -547,8 +350,8 @@ async function startPlayback() {
       analyser.connect(masterGain);
 
       sources.push(source);
-      gains.set(track.id, gain);
-      analysers.set(track.id, analyser);
+      gains.set(String(track.id), gain);
+      analysers.set(String(track.id), analyser);
       source.start(startTime);
     });
 
@@ -568,82 +371,6 @@ async function startPlayback() {
   }
 }
 
-function addSong() {
-  stopPlayback();
-  const song = createSong("Nouvelle chanson");
-  library.songs.push(song);
-  selectedSongId = song.id;
-  saveLibrary();
-  saveSelectedSong();
-  renderAll();
-  setStatus("Nouvelle chanson créée. Ajoutez des fichiers audio à ses pistes.");
-}
-
-function deleteSelectedSong() {
-  if (library.songs.length <= 1) {
-    return;
-  }
-  const song = getSelectedSong();
-  if (!window.confirm(`Supprimer la chanson « ${song.title} » ?`)) {
-    return;
-  }
-
-  stopPlayback();
-  song.tracks.forEach(track => {
-    deleteAudio(track.id).catch(() => {});
-  });
-  library.songs = library.songs.filter(item => item.id !== song.id);
-  selectedSongId = library.songs[0].id;
-  saveLibrary();
-  saveSelectedSong();
-  renderAll();
-  setStatus("Chanson supprimée.");
-}
-
-function addTrack() {
-  stopPlayback();
-  const song = getSelectedSong();
-  song.tracks.push(createTrack(`Piste ${song.tracks.length + 1}`));
-  saveLibrary();
-  renderTracks();
-  setStatus("Piste ajoutée. Vous pouvez la renommer et lui ajouter un audio.");
-}
-
-function removeTrack(trackId) {
-  const song = getSelectedSong();
-  const track = song.tracks.find(item => item.id === trackId);
-  if (!track || !window.confirm(`Supprimer la piste « ${track.name} » ?`)) {
-    return;
-  }
-
-  stopPlayback();
-  song.tracks = song.tracks.filter(item => item.id !== trackId);
-  deleteAudio(trackId).catch(() => {});
-  saveLibrary();
-  renderTracks();
-  setStatus("Piste supprimée.");
-}
-
-async function handleAudioFile(track, file) {
-  const validExtension = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.name);
-  if (!file.type.startsWith("audio/") && !validExtension) {
-    setStatus("Choisissez un fichier audio valide.", true);
-    return;
-  }
-
-  stopPlayback();
-  setStatus(`Enregistrement de ${file.name}…`);
-  try {
-    await putAudio(track.id, file);
-    track.audioName = file.name;
-    saveLibrary();
-    renderTracks();
-    setStatus(`${file.name} est prêt pour la piste « ${track.name} ».`);
-  } catch (error) {
-    setStatus(`Impossible d’enregistrer l’audio : ${error.message}`, true);
-  }
-}
-
 function handleTrackClick(event) {
   const button = event.target.closest("button[data-action]");
   if (!button) {
@@ -658,10 +385,6 @@ function handleTrackClick(event) {
     return;
   }
 
-  if (button.dataset.action === "remove") {
-    removeTrack(track.id);
-    return;
-  }
   if (button.dataset.action === "mute") {
     track.muted = !track.muted;
   }
@@ -669,12 +392,14 @@ function handleTrackClick(event) {
     track.solo = !track.solo;
   }
 
-  saveLibrary();
   updateAllGains();
   renderTracks();
 }
 
 function handleTrackInput(event) {
+  if (!event.target.classList.contains("volume-input")) {
+    return;
+  }
   const card = event.target.closest("[data-track-id]");
   if (!card) {
     return;
@@ -684,59 +409,25 @@ function handleTrackInput(event) {
     return;
   }
 
-  if (event.target.classList.contains("track-name")) {
-    track.name = event.target.value;
-    saveLibrary();
-  }
-  if (event.target.classList.contains("volume-input")) {
-    track.volume = clamp(Number(event.target.value), 0, 1);
-    saveLibrary();
-    updateGain(track);
-  }
-}
-
-async function handleTrackChange(event) {
-  if (!event.target.classList.contains("audio-input")) {
-    return;
-  }
-  const card = event.target.closest("[data-track-id]");
-  if (!card) {
-    return;
-  }
-  const track = getTrack(card.dataset.trackId);
-  const file = event.target.files && event.target.files[0];
-  if (track && file) {
-    await handleAudioFile(track, file);
-  }
+  track.volume = normalizeVolume(event.target.value);
+  updateGain(track);
 }
 
 function bindEvents() {
   elements.songSelect.addEventListener("change", event => {
     stopPlayback();
     selectedSongId = event.target.value;
-    saveSelectedSong();
     renderAll();
     setStatus("Chanson sélectionnée.");
   });
 
-  elements.newSongButton.addEventListener("click", addSong);
-  elements.deleteSongButton.addEventListener("click", deleteSelectedSong);
-  elements.addTrackButton.addEventListener("click", addTrack);
   elements.playButton.addEventListener("click", startPlayback);
   elements.stopButton.addEventListener("click", () => {
     stopPlayback();
-    setStatus("Lecture arrêtée. Les fichiers restent disponibles.");
+    setStatus("Lecture arrêtée.");
   });
-
-  elements.songTitle.addEventListener("input", event => {
-    getSelectedSong().title = event.target.value;
-    saveLibrary();
-    renderSongPicker();
-  });
-
   elements.trackList.addEventListener("click", handleTrackClick);
   elements.trackList.addEventListener("input", handleTrackInput);
-  elements.trackList.addEventListener("change", handleTrackChange);
   window.addEventListener("pagehide", stopPlayback);
 }
 
@@ -744,7 +435,11 @@ async function init() {
   bindEvents();
   await loadLibrary();
   renderAll();
-  setStatus("Sélectionnez une chanson et ajoutez des fichiers audio pour commencer.");
+  setStatus(
+    songs.length
+      ? "Sélectionnez une chanson et appuyez sur Démarrer."
+      : "Aucune chanson disponible pour le moment."
+  );
 }
 
 init().catch(error => {
