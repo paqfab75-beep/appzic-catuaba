@@ -2,7 +2,7 @@
 return [
     'db_host' => 'localhost',
     'db_port' => '3306',
-    'db_name' => 'votre_base_mysql',
-    'db_user' => 'votre_utilisateur_mysql',
-    'db_pass' => 'votre_mot_de_passe_mysql',
+    'db_name' => 'rootsbinsons_appzic-catuaba',
+    'db_user' => 'appzic-catuaba',
+    'db_pass' => 'My45*Sql$apP@ziC',
 ];
