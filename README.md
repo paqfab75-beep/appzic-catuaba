@@ -44,6 +44,7 @@ Application web PHP/MySQL pour écouter plusieurs chansons avec leurs pistes ins
 - Le lien **admin** en bas de page ouvre `admin/`.
 - La première connexion utilise l’identifiant créé avec `scripts/create_admin.php`.
 - Les chansons créées dans l’administration apparaissent automatiquement dans la page publique via `api/songs.php`.
+- Après un téléversement audio, le panneau **Debug upload** affiche le SAPI PHP, l’UID/GID, le dossier audio, ses droits d’écriture, les informations du fichier reçu et l’erreur éventuelle. Il est visible uniquement dans l’administration et effacé après affichage.
 
 ## Déploiement sur O2switch
 
