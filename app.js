@@ -417,10 +417,10 @@ function startFallbackPlayback(song) {
   selectFallbackMaster();
 
   try {
+    setStatus(`Chargement HTMLAudio — ${getBrowserInfo()}…`);
     const playPromises = fallbackAudio.map(({ audio }) => audio.play());
     isPlaying = true;
     updateAllGains();
-    setStatus("");
     updateTransport();
     return Promise.all(playPromises)
       .then(() => {
@@ -433,27 +433,64 @@ function startFallbackPlayback(song) {
           } catch {}
         });
         selectFallbackMaster();
+        setStatus(
+          `HTMLAudio — ${getBrowserInfo()} — lecture en boucle : ${fallbackAudio.length} piste(s)`
+        );
       })
       .catch(error => {
         if (!isPlaying) {
           return;
         }
         stopPlayback();
-        setStatus(`Erreur : ${error.message}`, true);
+        setStatus(`Erreur HTMLAudio — ${getBrowserInfo()} : ${error.message}`, true);
       });
   } catch (error) {
     stopPlayback();
-    setStatus(`Erreur : ${error.message}`, true);
+    setStatus(`Erreur HTMLAudio — ${getBrowserInfo()} : ${error.message}`, true);
     return Promise.resolve();
   }
 }
 
-function isFirefoxIOS() {
+function isIOSDevice() {
   const userAgent = navigator.userAgent || "";
-  const isIOS =
+  return (
     /iPhone|iPad|iPod/.test(userAgent) ||
-    (navigator.maxTouchPoints > 0 && /Macintosh/.test(userAgent));
-  return /Firefox/i.test(userAgent) && isIOS;
+    (navigator.maxTouchPoints > 0 && /Macintosh/.test(userAgent))
+  );
+}
+
+function isFirefoxIOS() {
+  return /Firefox/i.test(navigator.userAgent || "") && isIOSDevice();
+}
+
+function getBrowserInfo() {
+  const userAgent = navigator.userAgent || "";
+  const patterns = [
+    [/Firefox\/([\d.]+)/i, "Firefox"],
+    [/CriOS\/([\d.]+)/i, "Chrome iOS"],
+    [/Edg\/([\d.]+)/i, "Edge"],
+    [/Chrome\/([\d.]+)/i, "Chrome"],
+    [/Version\/([\d.]+).*Safari/i, "Safari"]
+  ];
+  let name = "Navigateur inconnu";
+  let version = "inconnue";
+
+  for (const [pattern, label] of patterns) {
+    const match = userAgent.match(pattern);
+    if (match) {
+      name = label;
+      version = match[1];
+      break;
+    }
+  }
+
+  if (isFirefoxIOS()) {
+    name = "Firefox iOS";
+  } else if (isIOSDevice() && name === "Safari") {
+    name = "Safari iOS";
+  }
+
+  return version === "inconnue" ? name : `${name} ${version}`;
 }
 
 async function startPlayback() {
@@ -480,7 +517,7 @@ async function startPlayback() {
 
   isLoading = true;
   updateTransport();
-  setStatus("Chargement et décodage des pistes…");
+  setStatus(`Chargement Web Audio — ${getBrowserInfo()}…`);
 
   try {
     audioContext = new AudioContextClass();
@@ -548,12 +585,12 @@ async function startPlayback() {
     isPlaying = true;
     const failed = decoded.filter(item => item.error).length;
     setStatus(
-      `Lecture en boucle : ${loaded.length} piste(s)${failed ? `, ${failed} piste(s) ignorée(s)` : ""}.`
+      `Web Audio — ${getBrowserInfo()} — lecture en boucle : ${loaded.length} piste(s)${failed ? `, ${failed} piste(s) ignorée(s)` : ""}.`
     );
     animateMeters();
   } catch (error) {
     stopPlayback();
-    setStatus(`Erreur : ${error.message}`, true);
+    setStatus(`Erreur Web Audio — ${getBrowserInfo()} : ${error.message}`, true);
   } finally {
     isLoading = false;
     updateTransport();
