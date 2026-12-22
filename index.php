@@ -22,19 +22,21 @@ $settings = get_settings();
         <h1><?= e($settings['page_title']) ?></h1>
         <p><?= e($settings['page_slogan']) ?></p>
       </div>
-      <div class="song-controls" aria-label="Choix de la chanson">
-        <label for="songSelect">Chanson</label>
-        <select id="songSelect"></select>
+      <div class="header-actions">
+        <div class="song-controls" aria-label="Choix de la chanson">
+          <label for="songSelect">Chanson</label>
+          <select id="songSelect"></select>
+        </div>
+        <div class="transport-buttons header-transport-buttons">
+          <button id="playButton" class="button primary" type="button">Démarrer</button>
+          <button id="stopButton" class="button secondary" type="button" disabled>Arrêter</button>
+        </div>
       </div>
     </div>
   </header>
 
   <main>
-    <section class="transport" aria-label="Contrôles de lecture">
-      <div class="transport-buttons">
-        <button id="playButton" class="button primary" type="button">Démarrer</button>
-        <button id="stopButton" class="button secondary" type="button" disabled>Arrêter</button>
-      </div>
+    <section class="transport" aria-label="État de la lecture">
       <p class="loop-note">Les pistes disponibles sont lues ensemble et en boucle.</p>
       <p id="status" class="status" role="status" aria-live="polite">Chargement de la bibliothèque…</p>
     </section>

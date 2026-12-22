@@ -204,35 +204,16 @@ $csrf = csrf_token();
       </section>
     </div>
 
-    <section class="admin-panel settings-panel">
-      <h2>Paramètres du site</h2>
-      <form method="post" class="settings-form">
-        <input type="hidden" name="action" value="update_settings">
-        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
-        <label>
-          Nom de l’application
-          <input type="text" name="app_name" value="<?= e($settings['app_name']) ?>" required maxlength="80">
-        </label>
-        <label>
-          Titre principal
-          <input type="text" name="page_title" value="<?= e($settings['page_title']) ?>" required maxlength="120">
-        </label>
-        <label>
-          Slogan
-          <textarea name="page_slogan" rows="3" required maxlength="255"><?= e($settings['page_slogan']) ?></textarea>
-        </label>
-        <button class="button primary" type="submit">Enregistrer les paramètres</button>
-      </form>
-    </section>
-
     <?php if ($library['songs'] === []): ?>
-      <section class="admin-panel">
+      <details class="admin-panel admin-collapse">
+        <summary><span class="collapse-title">Bibliothèque</span></summary>
         <p class="muted-text">Aucune chanson pour le moment. Créez-en une pour commencer.</p>
-      </section>
+      </details>
     <?php endif; ?>
 
     <?php foreach ($library['songs'] as $song): ?>
-      <section class="admin-panel admin-song">
+      <details class="admin-panel admin-song admin-collapse">
+        <summary><span class="collapse-title"><?= e($song['title']) ?></span></summary>
         <div class="admin-song-header">
           <h2><?= e($song['title']) ?></h2>
           <form method="post" data-confirm="Supprimer cette chanson et toutes ses pistes ?">
@@ -330,11 +311,11 @@ $csrf = csrf_token();
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
-      </section>
+      </details>
     <?php endforeach; ?>
 
-    <section class="admin-panel instruments-panel">
-      <h2>Instruments</h2>
+    <details class="admin-panel instruments-panel admin-collapse">
+      <summary><span class="collapse-title">Instruments</span></summary>
       <?php if ($instruments === []): ?>
         <p>Aucun instrument pour le moment.</p>
       <?php else: ?>
@@ -355,10 +336,31 @@ $csrf = csrf_token();
           <?php endforeach; ?>
         </div>
       <?php endif; ?>
-    </section>
+    </details>
+
+    <details class="admin-panel settings-panel admin-collapse">
+      <summary><span class="collapse-title">Paramètres du site</span></summary>
+      <form method="post" class="settings-form">
+        <input type="hidden" name="action" value="update_settings">
+        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+        <label>
+          Nom de l’application
+          <input type="text" name="app_name" value="<?= e($settings['app_name']) ?>" required maxlength="80">
+        </label>
+        <label>
+          Titre principal
+          <input type="text" name="page_title" value="<?= e($settings['page_title']) ?>" required maxlength="120">
+        </label>
+        <label>
+          Slogan
+          <textarea name="page_slogan" rows="3" required maxlength="255"><?= e($settings['page_slogan']) ?></textarea>
+        </label>
+        <button class="button primary" type="submit">Enregistrer les paramètres</button>
+      </form>
+    </details>
 
     <?php if ($uploadDebug !== null): ?>
-      <details class="admin-panel debug-panel">
+      <details class="admin-panel debug-panel admin-collapse">
         <summary>Debug upload</summary>
         <pre><?= e(json_encode($uploadDebug, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}') ?></pre>
       </details>

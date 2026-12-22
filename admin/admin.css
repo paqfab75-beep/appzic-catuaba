@@ -413,3 +413,29 @@
     grid-template-columns: 1fr;
   }
 }
+
+.admin-collapse {
+  display: block;
+  border-color: rgba(255, 138, 61, 0.65);
+}
+
+.admin-collapse > summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.admin-collapse > :not(summary) {
+  margin-top: 16px;
+}
+
+.admin-song.admin-collapse {
+  display: block;
+}
+
+.collapse-title {
+  font-size: 1.2rem;
+}
+
+.instruments-panel.admin-collapse {
+  border-color: rgba(255, 255, 255, 0.65);
+}
