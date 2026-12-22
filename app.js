@@ -15,8 +15,9 @@ let sources = [];
 let gains = new Map();
 let analysers = new Map();
 let fallbackAudio = [];
-let fallbackSyncTimer = null;
-let fallbackStartTime = 0;
+let fallbackMaster = null;
+let fallbackMasterPreviousTime = 0;
+const fallbackPreload = new Map();
 let meterFrame = null;
 let isPlaying = false;
 let isLoading = false;
@@ -193,6 +194,7 @@ function renderAll() {
   renderSongPicker();
   renderTracks();
   updateTransport();
+  preloadFallbackAudio(getSelectedSong());
 }
 
 function updateGain(track) {
@@ -235,51 +237,64 @@ function resetMeters() {
   });
 }
 
-function fallbackNow() {
-  return typeof performance !== "undefined" && typeof performance.now === "function"
-    ? performance.now()
-    : Date.now();
+function selectFallbackMaster() {
+  fallbackMaster = fallbackAudio.reduce((selected, item) => {
+    if (!selected) {
+      return item;
+    }
+    const duration = item.audio.duration;
+    const selectedDuration = selected.audio.duration;
+    if (
+      Number.isFinite(duration) &&
+      (!Number.isFinite(selectedDuration) || duration > selectedDuration)
+    ) {
+      return item;
+    }
+    return selected;
+  }, null) || fallbackAudio[0] || null;
+  fallbackMasterPreviousTime = fallbackMaster
+    ? fallbackMaster.audio.currentTime
+    : 0;
 }
 
-function stopFallbackSync() {
-  if (fallbackSyncTimer !== null) {
-    clearInterval(fallbackSyncTimer);
-    fallbackSyncTimer = null;
-  }
-  fallbackStartTime = 0;
-}
-
-function synchronizeFallbackAudio() {
-  if (!isPlaying || !fallbackStartTime) {
+function preloadFallbackAudio(song) {
+  if (!song) {
     return;
   }
 
-  const elapsed = (fallbackNow() - fallbackStartTime) / 1000;
-  fallbackAudio.forEach(({ audio }) => {
-    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || audio.paused) {
-      return;
-    }
-
-    const targetTime = elapsed % audio.duration;
-    const difference = Math.abs(audio.currentTime - targetTime);
-    const wrappedDifference = Math.min(difference, audio.duration - difference);
-    if (wrappedDifference > 0.08) {
-      try {
-        audio.currentTime = targetTime;
-      } catch {}
+  song.tracks.filter(track => track.src).forEach(track => {
+    const key = String(track.id);
+    if (!fallbackPreload.has(key)) {
+      const audio = new Audio(track.src);
+      audio.preload = "auto";
+      audio.load();
+      fallbackPreload.set(key, audio);
     }
   });
 }
 
-function startFallbackSync() {
-  stopFallbackSync();
-  fallbackStartTime = fallbackNow();
-  fallbackSyncTimer = setInterval(synchronizeFallbackAudio, 100);
+function handleFallbackMasterTimeUpdate() {
+  if (!fallbackMaster) {
+    return;
+  }
+
+  const currentTime = fallbackMaster.audio.currentTime;
+  if (currentTime < fallbackMasterPreviousTime) {
+    fallbackAudio.forEach(({ audio }) => {
+      if (audio !== fallbackMaster.audio) {
+        try {
+          audio.currentTime = 0;
+        } catch {}
+      }
+    });
+  }
+  fallbackMasterPreviousTime = currentTime;
 }
 
 function stopPlayback() {
   isPlaying = false;
-  stopFallbackSync();
+  fallbackMaster = null;
+  fallbackMasterPreviousTime = 0;
   fallbackAudio.forEach(({ audio }) => {
     audio.pause();
     try {
@@ -386,13 +401,20 @@ function startFallbackPlayback(song) {
   fallbackAudio = song.tracks
     .filter(track => track.src)
     .map(track => {
-      const audio = new Audio(track.src);
+      const audio = fallbackPreload.get(String(track.id)) || new Audio(track.src);
       const audible = !track.muted && (!soloActive || track.solo);
       audio.loop = true;
       audio.preload = "auto";
       audio.volume = audible ? track.volume : 0;
+      audio.onloadedmetadata = selectFallbackMaster;
+      audio.ontimeupdate = () => {
+        if (fallbackMaster && fallbackMaster.audio === audio) {
+          handleFallbackMasterTimeUpdate();
+        }
+      };
       return { track, audio };
     });
+  selectFallbackMaster();
 
   try {
     const playPromises = fallbackAudio.map(({ audio }) => audio.play());
@@ -410,7 +432,7 @@ function startFallbackPlayback(song) {
             audio.currentTime = 0;
           } catch {}
         });
-        startFallbackSync();
+        selectFallbackMaster();
       })
       .catch(error => {
         if (!isPlaying) {
