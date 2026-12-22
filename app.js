@@ -140,7 +140,6 @@ function trackCardTemplate(track) {
         ${instrumentImage}
         <h3 class="track-title">${escapeHtml(track.name)}</h3>
       </div>
-      <p class="track-source">${hasAudio ? "Piste audio" : "Aucun fichier audio"}</p>
       <div class="track-actions">
         <button class="button small ${track.muted ? "active" : ""}" type="button" data-action="mute" aria-pressed="${track.muted}">${track.muted ? "Son coupé" : "Mute"}</button>
         <button class="button small ${track.solo ? "active" : ""}" type="button" data-action="solo" aria-pressed="${track.solo}">Solo</button>
