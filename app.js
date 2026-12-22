@@ -383,12 +383,16 @@ function blobToArrayBuffer(blob) {
 }
 
 function decodeAudioData(context, data) {
+  try {
+    const result = context.decodeAudioData(data);
+    if (result && typeof result.then === "function") {
+      return result;
+    }
+  } catch {}
+
   return new Promise((resolve, reject) => {
     try {
-      const result = context.decodeAudioData(data, resolve, reject);
-      if (result && typeof result.then === "function") {
-        result.then(resolve, reject);
-      }
+      context.decodeAudioData(data, resolve, reject);
     } catch (error) {
       reject(error);
     }
@@ -460,12 +464,13 @@ function isIOSDevice() {
 }
 
 function isFirefoxIOS() {
-  return /Firefox/i.test(navigator.userAgent || "") && isIOSDevice();
+  return /Firefox|FxiOS/i.test(navigator.userAgent || "") && isIOSDevice();
 }
 
 function getBrowserInfo() {
   const userAgent = navigator.userAgent || "";
   const patterns = [
+    [/FxiOS\/([\d.]+)/i, "Firefox iOS"],
     [/Firefox\/([\d.]+)/i, "Firefox"],
     [/CriOS\/([\d.]+)/i, "Chrome iOS"],
     [/Edg\/([\d.]+)/i, "Edge"],
