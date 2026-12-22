@@ -14,6 +14,7 @@ let masterGain = null;
 let sources = [];
 let gains = new Map();
 let analysers = new Map();
+let fallbackAudio = [];
 let meterFrame = null;
 let isPlaying = false;
 let isLoading = false;
@@ -193,14 +194,25 @@ function renderAll() {
 }
 
 function updateGain(track) {
-  const gain = gains.get(String(track.id));
   const song = getSelectedSong();
-  if (!gain || !audioContext || !song) {
+  if (!song) {
     return;
   }
 
   const soloActive = song.tracks.some(item => item.solo);
   const audible = !track.muted && (!soloActive || track.solo);
+  const fallback = fallbackAudio.find(
+    item => String(item.track.id) === String(track.id)
+  );
+  if (fallback) {
+    fallback.audio.volume = audible ? track.volume : 0;
+  }
+
+  const gain = gains.get(String(track.id));
+  if (!gain || !audioContext) {
+    return;
+  }
+
   gain.gain.setTargetAtTime(
     audible ? track.volume : 0,
     audioContext.currentTime,
@@ -223,6 +235,13 @@ function resetMeters() {
 
 function stopPlayback() {
   isPlaying = false;
+  fallbackAudio.forEach(({ audio }) => {
+    audio.pause();
+    try {
+      audio.currentTime = 0;
+    } catch {}
+  });
+  fallbackAudio = [];
   sources.forEach(source => {
     try {
       source.stop();
@@ -239,7 +258,12 @@ function stopPlayback() {
   resetMeters();
 
   if (audioContext) {
-    audioContext.close().catch(() => {});
+    try {
+      const closing = audioContext.close();
+      if (closing && typeof closing.catch === "function") {
+        closing.catch(() => {});
+      }
+    } catch {}
     audioContext = null;
   }
   masterGain = null;
@@ -284,6 +308,64 @@ function animateMeters() {
   meterFrame = requestAnimationFrame(animateMeters);
 }
 
+function blobToArrayBuffer(blob) {
+  if (typeof blob.arrayBuffer === "function") {
+    return blob.arrayBuffer();
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () =>
+      reject(reader.error || new Error("Impossible de lire le fichier audio."));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+function decodeAudioData(context, data) {
+  return new Promise((resolve, reject) => {
+    try {
+      const result = context.decodeAudioData(data, resolve, reject);
+      if (result && typeof result.then === "function") {
+        result.then(resolve, reject);
+      }
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
+function startFallbackPlayback(song) {
+  stopPlayback();
+  const soloActive = song.tracks.some(track => track.solo);
+  fallbackAudio = song.tracks
+    .filter(track => track.src)
+    .map(track => {
+      const audio = new Audio(track.src);
+      const audible = !track.muted && (!soloActive || track.solo);
+      audio.loop = true;
+      audio.preload = "auto";
+      audio.volume = audible ? track.volume : 0;
+      return { track, audio };
+    });
+
+  try {
+    const playPromises = fallbackAudio.map(({ audio }) => audio.play());
+    isPlaying = true;
+    updateAllGains();
+    setStatus("");
+    updateTransport();
+    return Promise.all(playPromises).catch(error => {
+      stopPlayback();
+      setStatus(`Erreur : ${error.message}`, true);
+    });
+  } catch (error) {
+    stopPlayback();
+    setStatus(`Erreur : ${error.message}`, true);
+    return Promise.resolve();
+  }
+}
+
 async function startPlayback() {
   if (isLoading || isPlaying) {
     return;
@@ -301,19 +383,24 @@ async function startPlayback() {
     return;
   }
 
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  const isTouchDevice =
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: coarse)").matches) ||
+    navigator.maxTouchPoints > 0;
+  if (isTouchDevice || !AudioContextClass) {
+    return startFallbackPlayback(song);
+  }
+
   isLoading = true;
   updateTransport();
   setStatus("Chargement et décodage des pistes…");
 
   try {
-    const AudioContextClass =
-      window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) {
-      throw new Error("Ce navigateur ne prend pas en charge la lecture audio.");
-    }
-
     audioContext = new AudioContextClass();
-    await audioContext.resume();
+    if (typeof audioContext.resume === "function") {
+      await audioContext.resume();
+    }
 
     const decoded = await Promise.all(
       song.tracks.map(async track => {
@@ -322,13 +409,13 @@ async function startPlayback() {
         }
 
         try {
-          const response = await fetch(track.src, { cache: "no-store" });
+          const response = await fetch(track.src);
           if (!response.ok) {
             throw new Error("Fichier audio introuvable.");
           }
           const blob = await response.blob();
-          const data = await blob.arrayBuffer();
-          const buffer = await audioContext.decodeAudioData(data);
+          const data = await blobToArrayBuffer(blob);
+          const buffer = await decodeAudioData(audioContext, data);
           return { track, buffer };
         } catch (error) {
           return { track, buffer: null, error };
