@@ -91,6 +91,10 @@ async function loadLibrary() {
 function setStatus(message, isError = false) {
   elements.status.textContent = message;
   elements.status.classList.toggle("error", isError);
+  const transport = elements.status.closest(".transport");
+  if (transport) {
+    transport.hidden = message === "";
+  }
 }
 
 function updateTransport() {
@@ -430,13 +434,13 @@ function bindEvents() {
     stopPlayback();
     selectedSongId = event.target.value;
     renderAll();
-    setStatus("Chanson sélectionnée.");
+    setStatus("");
   });
 
   elements.playButton.addEventListener("click", startPlayback);
   elements.stopButton.addEventListener("click", () => {
     stopPlayback();
-    setStatus("Lecture arrêtée.");
+    setStatus("");
   });
   elements.trackList.addEventListener("click", handleTrackClick);
   elements.trackList.addEventListener("input", handleTrackInput);
@@ -449,7 +453,7 @@ async function init() {
   renderAll();
   setStatus(
     songs.length
-      ? "Sélectionnez une chanson et appuyez sur Démarrer."
+      ? ""
       : "Aucune chanson disponible pour le moment."
   );
 }

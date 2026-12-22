@@ -155,6 +155,10 @@ main {
   margin-bottom: 26px;
 }
 
+.transport[hidden] {
+  display: none;
+}
+
 .transport-buttons,
 .button-row {
   display: flex;

@@ -36,9 +36,8 @@ $settings = get_settings();
   </header>
 
   <main>
-    <section class="transport" aria-label="État de la lecture">
-      <p class="loop-note">Les pistes disponibles sont lues ensemble et en boucle.</p>
-      <p id="status" class="status" role="status" aria-live="polite">Chargement de la bibliothèque…</p>
+    <section class="transport" aria-label="État de la lecture" hidden>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
     </section>
 
     <section class="tracks-section" aria-labelledby="tracksTitle">
