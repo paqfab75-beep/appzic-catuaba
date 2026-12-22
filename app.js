@@ -448,6 +448,14 @@ function startFallbackPlayback(song) {
   }
 }
 
+function isFirefoxIOS() {
+  const userAgent = navigator.userAgent || "";
+  const isIOS =
+    /iPhone|iPad|iPod/.test(userAgent) ||
+    (navigator.maxTouchPoints > 0 && /Macintosh/.test(userAgent));
+  return /Firefox/i.test(userAgent) && isIOS;
+}
+
 async function startPlayback() {
   if (isLoading || isPlaying) {
     return;
@@ -466,11 +474,7 @@ async function startPlayback() {
   }
 
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  const isTouchDevice =
-    (typeof window.matchMedia === "function" &&
-      window.matchMedia("(pointer: coarse)").matches) ||
-    navigator.maxTouchPoints > 0;
-  if (isTouchDevice || !AudioContextClass) {
+  if (isFirefoxIOS() || !AudioContextClass) {
     return startFallbackPlayback(song);
   }
 
