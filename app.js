@@ -194,7 +194,10 @@ function renderAll() {
   renderSongPicker();
   renderTracks();
   updateTransport();
-  preloadFallbackAudio(getSelectedSong());
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (isFirefoxIOS() || !AudioContextClass) {
+    preloadFallbackAudio(getSelectedSong());
+  }
 }
 
 function updateGain(track) {
@@ -318,12 +321,7 @@ function stopPlayback() {
   resetMeters();
 
   if (audioContext) {
-    try {
-      const closing = audioContext.close();
-      if (closing && typeof closing.catch === "function") {
-        closing.catch(() => {});
-      }
-    } catch {}
+    audioContext.close().catch(() => {});
     audioContext = null;
   }
   masterGain = null;
@@ -366,37 +364,6 @@ function animateMeters() {
   });
 
   meterFrame = requestAnimationFrame(animateMeters);
-}
-
-function blobToArrayBuffer(blob) {
-  if (typeof blob.arrayBuffer === "function") {
-    return blob.arrayBuffer();
-  }
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () =>
-      reject(reader.error || new Error("Impossible de lire le fichier audio."));
-    reader.readAsArrayBuffer(blob);
-  });
-}
-
-function decodeAudioData(context, data) {
-  try {
-    const result = context.decodeAudioData(data);
-    if (result && typeof result.then === "function") {
-      return result;
-    }
-  } catch {}
-
-  return new Promise((resolve, reject) => {
-    try {
-      context.decodeAudioData(data, resolve, reject);
-    } catch (error) {
-      reject(error);
-    }
-  });
 }
 
 function startFallbackPlayback(song) {
@@ -526,9 +493,7 @@ async function startPlayback() {
 
   try {
     audioContext = new AudioContextClass();
-    if (typeof audioContext.resume === "function") {
-      await audioContext.resume();
-    }
+    await audioContext.resume();
 
     const decoded = await Promise.all(
       song.tracks.map(async track => {
@@ -537,13 +502,13 @@ async function startPlayback() {
         }
 
         try {
-          const response = await fetch(track.src);
+          const response = await fetch(track.src, { cache: "no-store" });
           if (!response.ok) {
             throw new Error("Fichier audio introuvable.");
           }
           const blob = await response.blob();
-          const data = await blobToArrayBuffer(blob);
-          const buffer = await decodeAudioData(audioContext, data);
+          const data = await blob.arrayBuffer();
+          const buffer = await audioContext.decodeAudioData(data);
           return { track, buffer };
         } catch (error) {
           return { track, buffer: null, error };
