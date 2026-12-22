@@ -15,6 +15,8 @@ let sources = [];
 let gains = new Map();
 let analysers = new Map();
 let fallbackAudio = [];
+let fallbackSyncTimer = null;
+let fallbackStartTime = 0;
 let meterFrame = null;
 let isPlaying = false;
 let isLoading = false;
@@ -233,8 +235,51 @@ function resetMeters() {
   });
 }
 
+function fallbackNow() {
+  return typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+}
+
+function stopFallbackSync() {
+  if (fallbackSyncTimer !== null) {
+    clearInterval(fallbackSyncTimer);
+    fallbackSyncTimer = null;
+  }
+  fallbackStartTime = 0;
+}
+
+function synchronizeFallbackAudio() {
+  if (!isPlaying || !fallbackStartTime) {
+    return;
+  }
+
+  const elapsed = (fallbackNow() - fallbackStartTime) / 1000;
+  fallbackAudio.forEach(({ audio }) => {
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || audio.paused) {
+      return;
+    }
+
+    const targetTime = elapsed % audio.duration;
+    const difference = Math.abs(audio.currentTime - targetTime);
+    const wrappedDifference = Math.min(difference, audio.duration - difference);
+    if (wrappedDifference > 0.08) {
+      try {
+        audio.currentTime = targetTime;
+      } catch {}
+    }
+  });
+}
+
+function startFallbackSync() {
+  stopFallbackSync();
+  fallbackStartTime = fallbackNow();
+  fallbackSyncTimer = setInterval(synchronizeFallbackAudio, 100);
+}
+
 function stopPlayback() {
   isPlaying = false;
+  stopFallbackSync();
   fallbackAudio.forEach(({ audio }) => {
     audio.pause();
     try {
@@ -355,10 +400,25 @@ function startFallbackPlayback(song) {
     updateAllGains();
     setStatus("");
     updateTransport();
-    return Promise.all(playPromises).catch(error => {
-      stopPlayback();
-      setStatus(`Erreur : ${error.message}`, true);
-    });
+    return Promise.all(playPromises)
+      .then(() => {
+        if (!isPlaying) {
+          return;
+        }
+        fallbackAudio.forEach(({ audio }) => {
+          try {
+            audio.currentTime = 0;
+          } catch {}
+        });
+        startFallbackSync();
+      })
+      .catch(error => {
+        if (!isPlaying) {
+          return;
+        }
+        stopPlayback();
+        setStatus(`Erreur : ${error.message}`, true);
+      });
   } catch (error) {
     stopPlayback();
     setStatus(`Erreur : ${error.message}`, true);
