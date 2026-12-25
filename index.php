@@ -31,15 +31,12 @@ $settings = get_settings();
           <button id="playButton" class="button primary" type="button">Démarrer</button>
           <button id="stopButton" class="button secondary" type="button" disabled>Arrêter</button>
         </div>
+        <p id="status" class="status" role="status" aria-live="polite" hidden></p>
       </div>
     </div>
   </header>
 
   <main>
-    <section class="transport" aria-label="État de la lecture" hidden>
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-    </section>
-
     <section class="tracks-section" aria-labelledby="tracksTitle">
       <div class="section-heading">
         <div>
