@@ -508,3 +508,104 @@ footer {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 600px) {
+  .header-content {
+    gap: 14px;
+    padding: 20px 0;
+  }
+
+  .header-copy h1 {
+    margin-bottom: 6px;
+    font-size: 1.55rem;
+  }
+
+  .header-copy > p:last-child {
+    font-size: 0.85rem;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
+  .song-controls {
+    gap: 6px;
+    padding: 12px;
+  }
+
+  .song-controls select,
+  .song-controls input {
+    min-height: 38px;
+    padding: 7px 9px;
+  }
+
+  .header-transport-buttons .button {
+    min-height: 38px;
+  }
+
+  .tracks-section {
+    padding: 12px;
+  }
+
+  .section-heading {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .section-heading h2 {
+    font-size: 1.15rem;
+  }
+
+  .track-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .track-card {
+    gap: 6px;
+    padding: 8px;
+    border-radius: 10px;
+  }
+
+  .track-identity {
+    gap: 4px;
+  }
+
+  .track-instrument-image {
+    display: none;
+  }
+
+  .track-title {
+    font-size: 0.75rem;
+    line-height: 1.15;
+  }
+
+  .track-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .track-card .button.small {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 30px;
+    padding: 4px 3px;
+    overflow: hidden;
+    font-size: 0.65rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .volume-label {
+    gap: 3px;
+    font-size: 0.65rem;
+  }
+
+  .volume-input {
+    min-height: 20px;
+  }
+
+  .meter {
+    height: 5px;
+  }
+}
