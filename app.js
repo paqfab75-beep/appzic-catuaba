@@ -371,9 +371,7 @@ async function startPlayback() {
     updateAllGains();
     isPlaying = true;
     const failed = decoded.filter(item => item.error).length;
-    setStatus(
-      `Lecture en boucle : ${loaded.length} piste(s)${failed ? `, ${failed} piste(s) ignorée(s)` : ""}.`
-    );
+    setStatus("");
     animateMeters();
   } catch (error) {
     stopPlayback();
