@@ -205,14 +205,14 @@ $csrf = csrf_token();
     </div>
 
     <?php if ($library['songs'] === []): ?>
-      <details class="admin-panel admin-collapse">
+      <details class="admin-panel admin-collapse" data-collapse-id="library">
         <summary><span class="collapse-title">Bibliothèque</span></summary>
         <p class="muted-text">Aucune chanson pour le moment. Créez-en une pour commencer.</p>
       </details>
     <?php endif; ?>
 
     <?php foreach ($library['songs'] as $song): ?>
-      <details class="admin-panel admin-song admin-collapse">
+      <details class="admin-panel admin-song admin-collapse" data-collapse-id="song-<?= e((string) $song['id']) ?>">
         <summary><span class="collapse-title"><?= e($song['title']) ?></span></summary>
         <div class="admin-song-header">
           <h2><?= e($song['title']) ?></h2>
@@ -314,7 +314,7 @@ $csrf = csrf_token();
       </details>
     <?php endforeach; ?>
 
-    <details class="admin-panel instruments-panel admin-collapse">
+    <details class="admin-panel instruments-panel admin-collapse" data-collapse-id="instruments">
       <summary><span class="collapse-title">Instruments</span></summary>
       <?php if ($instruments === []): ?>
         <p>Aucun instrument pour le moment.</p>
@@ -338,7 +338,7 @@ $csrf = csrf_token();
       <?php endif; ?>
     </details>
 
-    <details class="admin-panel settings-panel admin-collapse">
+    <details class="admin-panel settings-panel admin-collapse" data-collapse-id="settings">
       <summary><span class="collapse-title">Paramètres du site</span></summary>
       <form method="post" class="settings-form">
         <input type="hidden" name="action" value="update_settings">
@@ -360,7 +360,7 @@ $csrf = csrf_token();
     </details>
 
     <?php if ($uploadDebug !== null): ?>
-      <details class="admin-panel debug-panel admin-collapse">
+      <details class="admin-panel debug-panel admin-collapse" data-collapse-id="debug-upload">
         <summary>Debug upload</summary>
         <pre><?= e(json_encode($uploadDebug, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}') ?></pre>
       </details>
