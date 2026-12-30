@@ -91,10 +91,7 @@ async function loadLibrary() {
 function setStatus(message, isError = false) {
   elements.status.textContent = message;
   elements.status.classList.toggle("error", isError);
-  const transport = elements.status.closest(".transport");
-  if (transport) {
-    transport.hidden = message === "";
-  }
+  elements.status.hidden = message === "";
 }
 
 function updateTransport() {
