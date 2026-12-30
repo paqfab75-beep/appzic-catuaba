@@ -300,7 +300,7 @@ async function startPlayback() {
 
   isLoading = true;
   updateTransport();
-  setStatus("Chargement et décodage des pistes…");
+  setStatus("");
 
   try {
     const AudioContextClass =
